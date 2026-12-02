@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
 import { db } from "../../db/index.js";
-import { orders, type OrderLine } from "../../db/schema.js";
+import { orders } from "../../db/schema.js";
 import { EXTRAS, ITEMS_BY_ID } from "../../src/menu.js";
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "estacion2022";
@@ -10,20 +10,26 @@ const STATUSES = ["pendiente", "pagado"] as const;
 const app = new Hono();
 
 app.onError((err, c) => {
-  console.error(err);
-  return c.json({ error: "Error del servidor" }, 500);
+  console.error("SERVER_ERROR:", err);
+  return c.json({ error: String((err as Error)?.message || "Error del servidor") }, 500);
 });
 
 app.post("/api/orders", async (c) => {
   const body = await c.req.json().catch(() => null);
-  const name = String(body?.customerName ?? "").trim();
-  const payment = String(body?.paymentMethod ?? "");
+  const name = String(body?.customerName ?? "").trim().slice(0, 80);
+  const phone = String(body?.phone ?? "").trim().slice(0, 30);
+  const address = String(body?.address ?? "").trim().slice(0, 160);
+  const reference = String(body?.reference ?? "").trim().slice(0, 140);
+  const proofImage = String(body?.proofImage ?? "").trim();
+  const payment = String(body?.paymentMethod ?? "yape");
   const rawItems: unknown[] = Array.isArray(body?.items) ? body.items.slice(0, 50) : [];
 
   if (!name) return c.json({ error: "Escribe tu nombre" }, 400);
-  if (payment !== "yape" && payment !== "plin") return c.json({ error: "Elige Yape o Plin" }, 400);
+  if (!phone) return c.json({ error: "Escribe tu celular" }, 400);
+  if (!address) return c.json({ error: "Escribe tu dirección" }, 400);
+  if (!proofImage) return c.json({ error: "Sube la captura de tu pago Yape" }, 400);
 
-  const lines: OrderLine[] = [];
+  const lines: any[] = [];
   for (const raw of rawItems as any[]) {
     const item = ITEMS_BY_ID[raw?.id];
     if (!item) return c.json({ error: "Producto no válido" }, 400);
@@ -33,21 +39,40 @@ app.post("/api/orders", async (c) => {
       ? EXTRAS.filter((e) => Array.isArray(raw.extras) && raw.extras.includes(e.id)).map((e) => ({ name: e.name, price: e.price }))
       : [];
     const qty = Math.max(1, Math.min(20, Math.floor(Number(raw.qty) || 1)));
+    const unit = size.price + extras.reduce((s, e) => s + e.price, 0);
     lines.push({
       id: item.id,
       name: item.name,
       size: size.label || undefined,
       extras,
-      unitPrice: size.price + extras.reduce((s, e) => s + e.price, 0),
+      unitPrice: unit,
+      unitCents: unit,
       qty,
     });
   }
   if (!lines.length) return c.json({ error: "Tu pedido está vacío" }, 400);
 
-  const totalCents = lines.reduce((s, l) => s + l.unitPrice * l.qty, 0);
+  const totalCents = lines.reduce((s, l) => s + l.unitCents * l.qty, 0);
+
+  lines.push({
+    id: "__delivery__",
+    name: JSON.stringify({ phone, address, reference }),
+    unitPrice: 0,
+    unitCents: 0,
+    qty: 1,
+  });
+
+  lines.push({
+    id: "__proof__",
+    name: proofImage,
+    unitPrice: 0,
+    unitCents: 0,
+    qty: 1,
+  });
+
   const [order] = await db
     .insert(orders)
-    .values({ customerName: name, items: lines, totalCents, paymentMethod: payment })
+    .values({ customerName: name, items: lines, totalCents, paymentMethod: payment === "plin" ? "plin" : "yape" })
     .returning();
   return c.json(order, 201);
 });
