@@ -1,4 +1,12 @@
-import type { OrderLine } from "../db/schema";
+export type OrderLine = {
+  id: string;
+  name: string;
+  size?: string;
+  extras?: { name: string; price: number }[];
+  unitPrice: number;
+  unitCents: number;
+  qty: number;
+};
 
 export type Order = {
   id: number;
@@ -22,13 +30,26 @@ async function req<T>(url: string, init: RequestInit = {}, password?: string): P
       ...init.headers,
     },
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || "No se pudo conectar"), { status: res.status });
+  const text = await res.text();
+  let data: any = {};
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = {};
+  }
+  if (!res.ok) throw Object.assign(new Error(data.error || `Error ${res.status}`), { status: res.status });
   return data as T;
 }
 
-export const createOrder = (body: { customerName: string; paymentMethod: string; items: CartLine[] }) =>
-  req<Order>("/api/orders", { method: "POST", body: JSON.stringify(body) });
+export const createOrder = (body: {
+  customerName: string;
+  phone?: string;
+  address?: string;
+  reference?: string;
+  proofImage?: string;
+  paymentMethod: string;
+  items: CartLine[];
+}) => req<Order>("/api/orders", { method: "POST", body: JSON.stringify(body) });
 
 export const adminCheck = (pw: string) => req<{ ok: true }>("/api/admin/session", {}, pw);
 
@@ -37,3 +58,4 @@ export const adminOrders = (pw: string, q: Record<string, string>) =>
 
 export const adminSetStatus = (pw: string, id: number, status: Order["status"]) =>
   req<Order>(`/api/admin/orders/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }, pw);
+
