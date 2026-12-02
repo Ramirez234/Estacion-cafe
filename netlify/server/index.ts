@@ -4,7 +4,7 @@ import { db } from "../../db/index.js";
 import { orders, type OrderLine } from "../../db/schema.js";
 import { EXTRAS, ITEMS_BY_ID } from "../../src/menu.js";
 
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "estacion2022";
 const STATUSES = ["pendiente", "pagado"] as const;
 
 const app = new Hono();
@@ -14,10 +14,9 @@ app.onError((err, c) => {
   return c.json({ error: "Error del servidor" }, 500);
 });
 
-// Cliente: crear pedido. Los precios se recalculan aquí a partir de la carta oficial.
 app.post("/api/orders", async (c) => {
   const body = await c.req.json().catch(() => null);
-  const name = String(body?.customerName ?? "").trim().slice(0, 60);
+  const name = String(body?.customerName ?? "").trim();
   const payment = String(body?.paymentMethod ?? "");
   const rawItems: unknown[] = Array.isArray(body?.items) ? body.items.slice(0, 50) : [];
 
@@ -53,7 +52,6 @@ app.post("/api/orders", async (c) => {
   return c.json(order, 201);
 });
 
-// Admin: todas las rutas requieren la contraseña en la cabecera.
 app.use("/api/admin/*", async (c, next) => {
   if (c.req.header("x-admin-password") !== ADMIN_PASSWORD) {
     return c.json({ error: "Contraseña incorrecta" }, 401);
@@ -63,7 +61,6 @@ app.use("/api/admin/*", async (c, next) => {
 
 app.get("/api/admin/session", (c) => c.json({ ok: true }));
 
-// ?status=pendiente → cola ; ?from=ISO&to=ISO → rango para calendario/reportes
 app.get("/api/admin/orders", async (c) => {
   const status = c.req.query("status");
   const from = c.req.query("from");
@@ -99,4 +96,3 @@ app.patch("/api/admin/orders/:id", async (c) => {
 
 export default app;
 
-export const config = { path: "/api/*" };
