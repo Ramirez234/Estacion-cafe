@@ -8,8 +8,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "allowImportingTsExtensions": false,
-    "types": ["vite/client", "node"]
+    "allowImportingTsExtensions": false
   },
   "include": ["src", "db", "netlify/server", "drizzle.config.ts", "vite.config.ts"]
 }
