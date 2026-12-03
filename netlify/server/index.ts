@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
-import { db } from "../../db/index.js";
+import { getDb } from "../../db/index.js";
 import { orders } from "../../db/schema.js";
 import { EXTRAS, ITEMS_BY_ID } from "../../src/menu.js";
 
@@ -70,6 +70,7 @@ app.post("/api/orders", async (c) => {
     qty: 1,
   });
 
+  const db = await getDb();
   const [order] = await db
     .insert(orders)
     .values({ customerName: name, items: lines, totalCents, paymentMethod: payment === "plin" ? "plin" : "yape" })
@@ -94,6 +95,7 @@ app.get("/api/admin/orders", async (c) => {
   if (status && (STATUSES as readonly string[]).includes(status)) conds.push(eq(orders.status, status));
   if (from && !isNaN(Date.parse(from))) conds.push(gte(orders.createdAt, new Date(from)));
   if (to && !isNaN(Date.parse(to))) conds.push(lt(orders.createdAt, new Date(to)));
+  const db = await getDb();
   const rows = await db
     .select()
     .from(orders)
@@ -110,6 +112,7 @@ app.patch("/api/admin/orders/:id", async (c) => {
   if (!Number.isInteger(id) || !(STATUSES as readonly string[]).includes(status)) {
     return c.json({ error: "Datos no válidos" }, 400);
   }
+  const db = await getDb();
   const [row] = await db
     .update(orders)
     .set({ status, completedAt: status === "pagado" ? new Date() : null })

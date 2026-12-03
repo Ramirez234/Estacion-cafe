@@ -556,7 +556,7 @@ function YapePay({
           <div>
             <small>Número para {method === "plin" ? "Plin / Yape" : "Yape / Plin"}</small>
             <b>{PAYMENT.phone}</b>
-            <small>Titular: Fani Amerita Ruiz Medina (Estación Café)</small>
+            <small>Titular: {PAYMENT.holder}</small>
           </div>
           <button type="button" className="copy" onClick={copyPhone}>
             {copied ? "✓ Copiado" : "Copiar número"}
@@ -624,7 +624,7 @@ function YapePay({
 
 function Confirmation({ order, onClose }: { order: Order; onClose: () => void }) {
   const deliveryLine = order.items.find((i) => i.id === "__delivery__");
-  const productLines = order.items.filter((i) => i.id !== "__delivery__");
+  const productLines = order.items.filter((i) => !i.id.startsWith("__"));
   let delivery: { phone?: string; address?: string; reference?: string } = {};
   if (deliveryLine) {
     try {

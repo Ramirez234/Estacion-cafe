@@ -10,7 +10,8 @@ const POLL_MS = 5000;
 
 function parseOrder(order: Order) {
   const deliveryItem = order.items.find((i) => i.id === "__delivery__");
-  const products = order.items.filter((i) => i.id !== "__delivery__");
+  const proofItem = order.items.find((i) => i.id === "__proof__");
+  const products = order.items.filter((i) => !i.id.startsWith("__"));
   let delivery: { phone?: string; address?: string; reference?: string; proofImage?: string } = {};
   if (deliveryItem) {
     try {
@@ -19,6 +20,7 @@ function parseOrder(order: Order) {
       delivery = {};
     }
   }
+  if (proofItem?.name && !delivery.proofImage) delivery.proofImage = proofItem.name;
   return { products, delivery };
 }
 
